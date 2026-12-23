@@ -1,0 +1,10 @@
+<resources>
+    <color name="bg">#F6F5F1</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="line">#DDDAD2</color>
+    <color name="ink">#1D1F1B</color>
+    <color name="ink_soft">#5E6259</color>
+    <color name="accent">#1F6B4F</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="launcher_bg">#1F6B4F</color>
+</resources>

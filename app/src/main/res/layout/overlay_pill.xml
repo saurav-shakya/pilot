@@ -1,0 +1,16 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content" android:layout_height="wrap_content" android:padding="6dp">
+    <LinearLayout
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:background="@drawable/pill" android:gravity="center_vertical" android:paddingStart="18dp">
+        <TextView android:id="@+id/status"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:ellipsize="end" android:maxLines="1" android:maxWidth="220dp"
+            android:textColor="#ECEEE8" android:textSize="14sp" />
+        <TextView android:id="@+id/stop"
+            android:layout_width="wrap_content" android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:gravity="center" android:paddingHorizontal="18dp"
+            android:text="@string/stop" android:textColor="#FFB4A6" android:textSize="14sp" android:textStyle="bold" />
+    </LinearLayout>
+</FrameLayout>

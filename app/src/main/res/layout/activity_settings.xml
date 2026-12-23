@@ -1,0 +1,26 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <TextView style="@style/Heading" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/settings" />
+
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:labelFor="@id/provider" android:text="@string/provider" />
+        <Spinner android:id="@+id/provider" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="6dp" android:background="@drawable/surface" />
+
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:labelFor="@id/key" android:text="@string/api_key" />
+        <EditText android:id="@+id/key" style="@style/Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:importantForAutofill="no" android:inputType="textPassword" />
+
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:labelFor="@id/model" android:text="@string/model" />
+        <EditText android:id="@+id/model" style="@style/Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:hint="@string/model_hint" android:importantForAutofill="no" android:inputType="textNoSuggestions" />
+
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:labelFor="@id/base_url" android:text="@string/base_url" />
+        <EditText android:id="@+id/base_url" style="@style/Field" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:importantForAutofill="no" android:inputType="textUri" />
+
+        <TextView android:id="@+id/effort_label" style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:labelFor="@id/effort" android:text="@string/effort" />
+        <Spinner android:id="@+id/effort" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="6dp" android:background="@drawable/surface" />
+
+        <Switch android:id="@+id/vision" style="@style/Body" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:minHeight="48dp" android:text="@string/vision" />
+        <TextView style="@style/Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/vision_why" />
+
+        <Button android:id="@+id/save" style="@style/Primary" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="@string/save" />
+    </LinearLayout>
+</ScrollView>

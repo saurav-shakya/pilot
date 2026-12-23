@@ -1,0 +1,31 @@
+<resources>
+    <string name="app_name">Pilot</string>
+    <string name="settings">Settings</string>
+    <string name="service_description">Lets Pilot read the screen and tap, type and scroll for you. It does this only while a task you started is running. During a task, the text on screen and screenshots are sent to the AI provider you chose in Settings.</string>
+    <string name="heading">What should I do?</string>
+    <string name="goal_hint">Open YouTube and find a 10 minute yoga video</string>
+    <string name="run">Start</string>
+    <string name="stop">Stop</string>
+    <string name="speak">Speak</string>
+    <string name="turn_on">Turn on Pilot in Accessibility</string>
+    <string name="turn_on_why">Pilot needs this to see the screen and tap for you. While a task runs, what is on screen is sent to your AI provider.</string>
+    <string name="add_key">Add your AI provider key</string>
+    <string name="add_key_why">Pilot uses your own key and talks to the provider directly.</string>
+    <string name="log_title">Last task</string>
+    <string name="allow">Allow</string>
+    <string name="dont_allow">Don\'t allow</string>
+    <string name="done">Done</string>
+    <string name="skip">Skip</string>
+    <string name="close">Close</string>
+    <string name="reply_hint">Type a reply</string>
+    <string name="provider">Provider</string>
+    <string name="base_url">Address</string>
+    <string name="model">Model</string>
+    <string name="model_hint">Exact model ID from the provider</string>
+    <string name="api_key">API key</string>
+    <string name="api_key_saved">Saved. Type to replace.</string>
+    <string name="effort">Thinking (Claude only)</string>
+    <string name="vision">Send screenshots</string>
+    <string name="vision_why">Turn off for models that can\'t read images. It is faster, but icons without labels are harder to find.</string>
+    <string name="save">Save</string>
+</resources>

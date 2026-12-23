@@ -1,0 +1,23 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:padding="12dp">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="@drawable/surface" android:elevation="8dp" android:orientation="vertical" android:padding="20dp">
+        <TextView android:id="@+id/title" style="@style/Label"
+            android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/app_name" />
+        <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:defaultFocusHighlightEnabled="false">
+            <TextView android:id="@+id/message" style="@style/Body"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:maxLines="14" android:textIsSelectable="false" android:textSize="17sp" />
+        </ScrollView>
+        <EditText android:id="@+id/reply" style="@style/Field"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:hint="@string/reply_hint" android:importantForAutofill="no"
+            android:inputType="textCapSentences" android:visibility="gone" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:gravity="end">
+            <Button android:id="@+id/no" style="@style/Quiet" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            <Button android:id="@+id/yes" style="@style/Primary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
