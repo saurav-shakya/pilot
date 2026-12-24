@@ -23,7 +23,9 @@ data class Element(
     val name get() = label.ifBlank { resourceName }
 
     private companion object {
-        val SEARCH = Regex("""\b(search|find|url|address bar|query)""", RegexOption.IGNORE_CASE)
+        // "Search" in English, then Hindi, Marathi, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Punjabi and Odia.
+        val SEARCH = Regex("""\b(search|find|url|address bar|query)|खोज|ढूंढ|ढूँढ|सर्च|शोधा|খুঁজ|খোঁজ|অনুসন্ধান|সার্চ|தேடு|தேடல்|వెతక|శోధ|""" +
+            """ಹುಡುಕ|തിരയ|શોધ|ਖੋਜ|ଖୋଜ""", RegexOption.IGNORE_CASE)
     }
 }
 

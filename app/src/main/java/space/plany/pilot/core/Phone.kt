@@ -28,6 +28,6 @@ interface User {
     /** An action it is taking, for the task's log. */
     fun acting(text: String) = status(text)
     fun confirm(action: String): Boolean
-    /** Null if the user dismissed the question. */
-    fun ask(question: String): String?
+    /** Null if the user dismissed the question. With [canReply] false they can only say they're done, and the answer is empty. */
+    fun ask(question: String, canReply: Boolean = true): String?
 }

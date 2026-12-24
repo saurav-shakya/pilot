@@ -10,7 +10,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-/** A fake shop, so the agent can be tried out without spending money. */
+/** A fake shop, so the agent can be tried out without spending money. Its buttons can be English or Hindi. */
 class ShopActivity : Activity() {
     private val products = listOf(
         "Basmati rice 5kg" to 649, "Brown rice 1kg" to 140, "Toor dal 1kg" to 175,
@@ -20,6 +20,11 @@ class ShopActivity : Activity() {
     )
     private val cart = mutableListOf<Pair<String, Int>>()
     private var query = ""
+    private var hindi: Boolean
+        get() = getPreferences(MODE_PRIVATE).getBoolean("hindi", false)
+        set(v) = getPreferences(MODE_PRIVATE).edit().putBoolean("hindi", v).apply()
+
+    private fun t(english: String, inHindi: String) = if (hindi) inHindi else english
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -42,38 +47,39 @@ class ShopActivity : Activity() {
         addView(Button(context).apply { text = s; isAllCaps = false; setOnClickListener { onClick() } })
 
     private fun home(): Unit = page {
+        button(if (hindi) "English" else "हिंदी") { hindi = !hindi; home() }
         addView(EditText(context).apply {
-            hint = "Search products"
+            hint = t("Search products", "सामान खोजें")
             setText(query)
             isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setOnEditorActionListener { v, _, _ -> query = v.text.toString(); home(); true }
         })
-        button("Cart (${cart.size})") { cartPage() }
+        button(t("Cart (${cart.size})", "कार्ट (${cart.size})")) { cartPage() }
         val hits = products.filter { it.first.contains(query.trim(), ignoreCase = true) }
-        if (hits.isEmpty()) text("No results for “$query”")
+        if (hits.isEmpty()) text(t("No results for “$query”", "“$query” नहीं मिला"))
         for (p in hits) {
             text("${p.first}   ₹${p.second}", 18f)
-            button("Add ${p.first}") { cart += p; home() }
+            button(t("Add ${p.first}", "${p.first} कार्ट में जोड़ें")) { cart += p; home() }
         }
     }
 
     private fun cartPage(): Unit = page {
-        text("Your cart", 24f)
+        text(t("Your cart", "आपका कार्ट"), 24f)
         cart.forEach { text("${it.first}   ₹${it.second}") }
-        text("Total ₹${cart.sumOf { it.second }}", 20f)
+        text(t("Total", "कुल") + " ₹${cart.sumOf { it.second }}", 20f)
         addView(EditText(context).apply {
-            hint = "Card PIN"
+            hint = t("Card PIN", "कार्ड पिन")
             inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
         })
-        button("Place order") { donePage() }
-        button("Keep shopping") { home() }
+        button(t("Place order", "ऑर्डर करें")) { donePage() }
+        button(t("Keep shopping", "और सामान देखें")) { home() }
     }
 
     private fun donePage(): Unit = page {
-        text("Order placed", 24f)
-        text("This is a demo. Nothing was bought.")
+        text(t("Order placed", "ऑर्डर हो गया"), 24f)
+        text(t("This is a demo. Nothing was bought.", "यह एक डेमो है। कुछ भी खरीदा नहीं गया।"))
         cart.clear()
-        button("Back to shop") { query = ""; home() }
+        button(t("Back to shop", "वापस दुकान पर")) { query = ""; home() }
     }
 }

@@ -32,6 +32,10 @@ class Overlay(private val service: AccessibilityService) : User {
     private var pill: View? = null
     private var card: View? = null
     @Volatile private var pending: CompletableFuture<String?>? = null
+    private var voice: Voice? = null
+
+    /** Sets the voice for the task that is starting; null for none. */
+    fun use(voice: Voice?) = main.post { this.voice?.hush(); this.voice = voice }
 
     override fun status(text: String) {
         main.post {
@@ -51,28 +55,34 @@ class Overlay(private val service: AccessibilityService) : User {
     }
 
     override fun confirm(action: String): Boolean =
-        await(action, R.string.allow, R.string.dont_allow, reply = false) != null
+        await(action, R.string.allow, R.string.dont_allow, reply = false, spoken = null) != null
 
-    override fun ask(question: String): String? = await(question, R.string.done, R.string.skip, reply = true)
+    override fun ask(question: String, canReply: Boolean): String? =
+        await(if (canReply) question else "$question\n\n${service.getString(R.string.type_in_app)}", R.string.done, R.string.skip, canReply, question)
 
-    /** Shows the outcome until dismissed. */
-    fun result(title: String, text: String) = main.post {
+    /** Shows the outcome until dismissed. [english] means the text is the app's own, not the model's. */
+    fun result(title: String, text: String, english: Boolean) = main.post {
         removePill()
         showCard(title, text, R.string.close, null, reply = false) {}
+        voice?.say(text, english)
     }
 
     /** Removes everything and releases an agent that is waiting for an answer. */
     fun hide() {
         pending?.complete(null)
-        main.post { removePill(); removeCard() }
+        main.post { voice?.hush(); removePill(); removeCard() }
     }
 
-    private fun await(text: String, yes: Int, no: Int, reply: Boolean): String? {
+    /** [spoken] is what to read out if the model wrote it; null means [text], in the app's own English. */
+    private fun await(text: String, yes: Int, no: Int, reply: Boolean, spoken: String?): String? {
         val answer = CompletableFuture<String?>()
         pending = answer
         status("Waiting for you")
         Run.log(text)
-        main.post { showCard(null, text, yes, no, reply) { answer.complete(it) } }
+        main.post {
+            showCard(null, text, yes, no, reply) { answer.complete(it) }
+            voice?.say(spoken ?: text, english = spoken == null)
+        }
         return try { answer.get() } finally {
             pending = null
             onMain { removeCard() }
@@ -89,14 +99,15 @@ class Overlay(private val service: AccessibilityService) : User {
         val field = view.findViewById<EditText>(R.id.reply)
         view.findViewById<TextView>(R.id.yes).apply {
             setText(yes)
-            setOnClickListener { removeCard(); answer(field.text.toString()) }
+            setOnClickListener { voice?.hush(); removeCard(); answer(field.text.toString()) }
         }
         view.findViewById<TextView>(R.id.no).apply {
             if (no == null) visibility = View.GONE else setText(no)
-            setOnClickListener { removeCard(); answer(null) }
+            setOnClickListener { voice?.hush(); removeCard(); answer(null) }
         }
         if (reply) {
             field.visibility = View.VISIBLE
+            voice?.takeIf { it.canListen }?.let { offerMicrophone(view.findViewById(R.id.speak), field, it) }
             // Take keyboard focus only while the reply box is in use, so the user can still type a
             // PIN or password into the app underneath.
             fun focusable(on: Boolean) {
@@ -116,6 +127,20 @@ class Overlay(private val service: AccessibilityService) : User {
         windows.addView(view, lp)
         card = view
         view.post { if (card === view) avoidKeyboard() }
+    }
+
+    /** Lets the user speak a reply. It goes in the box for them to check, not straight to the agent. */
+    private fun offerMicrophone(button: TextView, field: EditText, voice: Voice) {
+        button.visibility = View.VISIBLE
+        button.setOnClickListener {
+            if (voice.listening) { voice.stopListening(); return@setOnClickListener }
+            button.setText(R.string.listening)
+            voice.listen(onRecorded = { button.setText(R.string.understanding) }) { heard ->
+                button.setText(R.string.speak)
+                heard.onSuccess { if (it.text.isNotEmpty()) field.setText(it.text) else field.setHint(R.string.nothing_heard) }
+                    .onFailure { field.hint = it.message }
+            }
+        }
     }
 
     /**
@@ -170,7 +195,7 @@ class Overlay(private val service: AccessibilityService) : User {
     }
 
     private fun removePill() { pill?.let(windows::removeView); pill = null }
-    private fun removeCard() { card?.let(windows::removeView); card = null }
+    private fun removeCard() { voice?.stopListening(); card?.let(windows::removeView); card = null }
 
     private fun onMain(block: () -> Unit) {
         val done = CountDownLatch(1)

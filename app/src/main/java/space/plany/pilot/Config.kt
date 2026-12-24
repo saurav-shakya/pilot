@@ -8,6 +8,7 @@ import space.plany.pilot.core.ChatCompletionsLlm
 import space.plany.pilot.core.ClaudeLlm
 import space.plany.pilot.core.Http
 import space.plany.pilot.core.Llm
+import space.plany.pilot.core.Sarvam
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -15,6 +16,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 enum class Provider(val label: String, val baseUrl: String, val model: String, val vision: Boolean) {
+    SARVAM("Sarvam", "https://api.sarvam.ai/v1", "sarvam-105b", false),
     CLAUDE("Claude", "https://api.anthropic.com", "claude-opus-5-6", true),
     GEMINI("Gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "", true),
     OPENROUTER("OpenRouter", "https://openrouter.ai/api/v1", "", true),
@@ -27,7 +29,7 @@ class Config(context: Context) {
     private val prefs = context.getSharedPreferences("config", Context.MODE_PRIVATE)
 
     var provider: Provider
-        get() = Provider.entries.firstOrNull { it.name == prefs.getString("provider", null) } ?: Provider.CLAUDE
+        get() = Provider.entries.firstOrNull { it.name == prefs.getString("provider", null) } ?: Provider.SARVAM
         set(v) = put("provider", v.name)
     var baseUrl: String
         get() = prefs.getString("baseUrl", null) ?: provider.baseUrl
@@ -49,8 +51,13 @@ class Config(context: Context) {
 
     fun llm(): Llm = when (provider) {
         Provider.CLAUDE -> ClaudeLlm(Http(), baseUrl, apiKey, model, effort)
+        // Its default of 2048 tokens can cut a reply off while it is still thinking.
+        Provider.SARVAM -> ChatCompletionsLlm(Http(), baseUrl, apiKey, model, mapOf("reasoning_effort" to "low", "max_tokens" to 8000))
         else -> ChatCompletionsLlm(Http(), baseUrl, apiKey, model)
     }
+
+    /** Speech and safety checks, which need a Sarvam key. Short timeouts, because someone is waiting. */
+    fun sarvam(): Sarvam? = if (provider == Provider.SARVAM && ready) Sarvam(Http(tries = 2, readTimeoutMs = 15_000), baseUrl, apiKey) else null
 
     private fun put(name: String, value: String) = prefs.edit().putString(name, value).apply()
 

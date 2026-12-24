@@ -7,6 +7,10 @@
     <string name="run">Start</string>
     <string name="stop">Stop</string>
     <string name="speak">Speak</string>
+    <string name="listening">Listening…</string>
+    <string name="understanding">Understanding…</string>
+    <string name="nothing_heard">I didn\'t hear anything. Try again.</string>
+    <string name="microphone_off">Allow the microphone in the phone\'s settings to speak.</string>
     <string name="turn_on">Turn on Pilot in Accessibility</string>
     <string name="turn_on_why">Pilot needs this to see the screen and tap for you. While a task runs, what is on screen is sent to your AI provider.</string>
     <string name="add_key">Add your AI provider key</string>
@@ -17,6 +21,7 @@
     <string name="done">Done</string>
     <string name="skip">Skip</string>
     <string name="close">Close</string>
+    <string name="type_in_app">Type any PIN or password into the app itself. Pilot never needs it.</string>
     <string name="reply_hint">Type a reply</string>
     <string name="provider">Provider</string>
     <string name="base_url">Address</string>

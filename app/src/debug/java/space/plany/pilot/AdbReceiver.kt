@@ -15,6 +15,6 @@ class AdbReceiver : BroadcastReceiver() {
         if (intent.hasExtra("vision")) config.vision = intent.getBooleanExtra("vision", true)
         val goal = intent.getStringExtra("goal") ?: return
         val service = AgentService.instance ?: return Run.log("Accessibility service is off")
-        Run.start(goal, service, config)
+        Run.start(goal, service, config, intent.getStringExtra("language"))
     }
 }

@@ -2,6 +2,8 @@ package space.plany.pilot.core
 
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.IOException
+import java.util.Locale
 
 class Outcome(val success: Boolean, val summary: String)
 
@@ -13,6 +15,9 @@ class Agent(
     private val vision: Boolean,
     private val today: String,
     private val maxSteps: Int = 60,
+    private val judge: Judge? = null,
+    /** The language the goal was spoken in, such as "hi-IN", if known. */
+    private val language: String? = null,
 ) {
     @Volatile private var stopped = false
     private lateinit var screen: Screen
@@ -24,8 +29,9 @@ class Agent(
 
     fun run(goal: String): Outcome {
         user.status("Looking at the screen")
-        screen = phone.observe(vision)
-        var reply = think(emptyList(), "Goal: $goal\nToday: $today\n\n${screen.describe()}", screen.jpeg)
+        // Its contents are left out: shown the icons, models hunt through them instead of using open_app.
+        screen = phone.observe(false)
+        var reply = think(emptyList(), "Goal: $goal\nToday: $today\n${replyIn()}\nThe phone is on its home screen. Open the app you need.", null)
         var nudged = false
 
         repeat(maxSteps) {
@@ -60,6 +66,11 @@ class Agent(
             reply = think(results, text, screen.jpeg)
         }
         return Outcome(false, "Stopped after $maxSteps steps without finishing.")
+    }
+
+    private fun replyIn(): String {
+        val name = Locale.forLanguageTag(language ?: return "").getDisplayLanguage(Locale.ENGLISH)
+        return "The user speaks $name. Write every ask_user question and the finish summary in $name, in its own script.\n"
     }
 
     private fun think(results: List<ToolResult>, text: String?, jpeg: ByteArray?): Reply {
@@ -119,7 +130,8 @@ class Agent(
                 if (e.isPassword) throw ActionError("That is a password or PIN field. Use ask_user to have the user fill it in.")
                 user.acting("Typing “${text.take(40)}”")
                 val submit = a.optBoolean("submit")
-                if (submit && RiskGate.isRiskySubmit(e)) confirm("Enter “$text” and submit it in ${screen.app}?")
+                if (submit && e.role != "field") throw ActionError("[${e.id}] “${e.name}” is not a text field.")
+                if (submit && RiskGate.isRiskySubmit(e)) confirm("Should I enter “$text” and submit it in ${screen.app}?")
                 phone.type(e, text, submit)
             }
             "scroll" -> {
@@ -133,7 +145,9 @@ class Agent(
             "press" -> a.getString("key").let { user.acting("Pressing $it"); phone.press(it) }
             "wait" -> { user.status("Waiting"); phone.pause(a.getInt("seconds").coerceIn(1, 10)) }
             "ask_user" -> {
-                val answer = user.ask(a.getString("question")) ?: throw ActionError("The user dismissed the question.")
+                // With a password or PIN field showing, take no reply: the user might give the secret to us, and so to the model.
+                val secret = screen.elements.any { it.isPassword }
+                val answer = user.ask(a.getString("question"), canReply = !secret) ?: throw ActionError("The user dismissed the question.")
                 return "The user answered: ${answer.ifBlank { "(done)" }}"
             }
             "finish" -> throw ActionError("Call finish on its own with success and summary, after checking the latest screen.")
@@ -157,9 +171,17 @@ class Agent(
     }
 
     private fun gate(target: Element?, purpose: String) {
-        if (!RiskGate.isRisky(target, purpose)) return
+        if (!RiskGate.isRisky(target, purpose) && !judgedRisky(target?.label.orEmpty())) return
         val what = target?.label?.ifBlank { null } ?: purpose.ifBlank { target?.name.orEmpty() }
-        confirm("Press “${what.take(120)}” in ${screen.app}?")
+        confirm("Should I press “${what.take(120)}” in ${screen.app}?")
+    }
+
+    private fun judgedRisky(label: String): Boolean {
+        if (judge == null || !RiskGate.needsJudge(label)) return false
+        // If the check can't be made, ask the user instead of assuming it is safe.
+        val risky = try { judge.isRisky(label) } catch (e: IOException) { true } catch (e: JSONException) { true }
+        checkStopped()
+        return risky
     }
 
     private fun confirm(question: String) {

@@ -108,6 +108,8 @@ class ChatCompletionsLlm(
     private val baseUrl: String,
     private val key: String,
     private val model: String,
+    /** Provider-specific settings to add to every request. */
+    private val extra: Map<String, Any> = emptyMap(),
 ) : Llm(http) {
     private val messages = JSONArray().put(JSONObject().put("role", "system").put("content", Tools.SYSTEM))
     private var lastImage: JSONObject? = null
@@ -140,6 +142,7 @@ class ChatCompletionsLlm(
                         .put("name", it.name).put("description", it.description).put("parameters", it.schema)))
                 }
             })
+        extra.forEach { (k, v) -> body.put(k, v) }
         val res = post("${baseUrl.trimEnd('/')}/chat/completions", mapOf("Authorization" to "Bearer $key"), body)
         val choice = res.optJSONArray("choices")?.optJSONObject(0) ?: throw LlmError("The model returned no reply.")
         val message = choice.getJSONObject("message")
@@ -163,7 +166,7 @@ class ChatCompletionsLlm(
 }
 
 /** Blocking JSON-over-HTTP with retries. [cancel] may be called from another thread. */
-class Http(private val sleep: (Long) -> Unit = Thread::sleep) {
+class Http(private val tries: Int = 4, private val readTimeoutMs: Int = 180_000, private val sleep: (Long) -> Unit = Thread::sleep) {
     @Volatile private var current: HttpURLConnection? = null
     @Volatile private var cancelled = false
 
@@ -173,8 +176,10 @@ class Http(private val sleep: (Long) -> Unit = Thread::sleep) {
         current?.let { thread { it.disconnect() } }
     }
 
-    fun post(url: String, headers: Map<String, String>, body: JSONObject): JSONObject {
-        val bytes = body.toString().toByteArray()
+    fun post(url: String, headers: Map<String, String>, body: JSONObject): JSONObject =
+        post(url, headers, body.toString().toByteArray(), "application/json")
+
+    fun post(url: String, headers: Map<String, String>, bytes: ByteArray, type: String): JSONObject {
         var attempt = 0
         while (true) {
             var retryAfter: Long? = null
@@ -183,8 +188,8 @@ class Http(private val sleep: (Long) -> Unit = Thread::sleep) {
                     requestMethod = "POST"
                     doOutput = true
                     connectTimeout = 15_000
-                    readTimeout = 180_000
-                    setRequestProperty("Content-Type", "application/json")
+                    readTimeout = readTimeoutMs
+                    setRequestProperty("Content-Type", type)
                     headers.forEach { (k, v) -> setRequestProperty(k, v) }
                 }
                 current = c
@@ -205,7 +210,7 @@ class Http(private val sleep: (Long) -> Unit = Thread::sleep) {
                 current = null
             }
             if (cancelled) throw Stopped()
-            if (++attempt >= 4) throw failure
+            if (++attempt >= tries) throw failure
             sleep((retryAfter ?: (1000L shl attempt)).coerceAtMost(30_000))
         }
     }
@@ -216,6 +221,7 @@ class Http(private val sleep: (Long) -> Unit = Thread::sleep) {
             if (error is JSONObject) error.getString("message") else error as String
         }.getOrDefault(body.take(200))
         return when (code) {
+            402 -> "Your credits with this provider have run out (402). $detail"
             401, 403 -> "The API key was rejected ($code). $detail"
             404 -> "Model or address not found (404). Check them in Settings. $detail"
             else -> "The model returned an error ($code). $detail"

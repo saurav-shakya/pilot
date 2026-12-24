@@ -8,6 +8,7 @@ import space.plany.pilot.core.Agent
 import space.plany.pilot.core.LlmError
 import space.plany.pilot.core.Stopped
 import space.plany.pilot.device.AgentService
+import space.plany.pilot.device.Voice
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -25,24 +26,29 @@ object Run {
     val active @Synchronized get() = agent != null
     val history: List<String> @Synchronized get() = lines.toList()
 
+    /** [language] is the one the goal was spoken in, such as "hi-IN"; replies are then read out in it. */
     @Synchronized
-    fun start(goal: String, service: AgentService, config: Config) {
+    fun start(goal: String, service: AgentService, config: Config, language: String? = null) {
         if (agent != null) return
         lines.clear()
         val llm = config.llm()
         val today = LocalDate.now().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
-        val a = Agent(service, service.overlay, llm, config.vision, today)
+        val sarvam = config.sarvam()
+        service.overlay.use(sarvam?.let { Voice(service, it, language) })
+        val a = Agent(service, service.overlay, llm, config.vision, today, judge = sarvam, language = language)
         agent = a
         worker = thread(name = "agent") {
             val began = SystemClock.elapsedRealtime()
             var title = "Couldn't finish"
             var text: String? = null
+            var english = true
             try {
                 service.press("home")
                 service.settle()
                 val outcome = a.run(goal)
                 if (outcome.success) title = "Done"
                 text = outcome.summary
+                english = false
             } catch (e: Stopped) {
                 // The user pressed Stop; nothing to report.
             } catch (e: InterruptedException) {
@@ -56,7 +62,7 @@ object Run {
             synchronized(this) { agent = null; worker = null }
             val seconds = (SystemClock.elapsedRealtime() - began) / 1000
             log("${text?.let { "$title: $it" } ?: "Stopped"} (${seconds}s, ${llm.tokensIn} tokens in, ${llm.tokensOut} out)")
-            if (text == null) service.overlay.hide() else service.overlay.result(title, text)
+            if (text == null) service.overlay.hide() else service.overlay.result(title, text, english)
         }
         changed()
     }

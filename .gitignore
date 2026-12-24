@@ -6,3 +6,4 @@ local.properties
 *.jks
 .kotlin/
 dist/
+__pycache__/

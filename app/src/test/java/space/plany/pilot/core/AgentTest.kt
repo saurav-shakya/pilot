@@ -32,16 +32,19 @@ class AgentTest {
 
     private class FakeUser(val allow: Boolean = true, val answer: String? = "ok") : User {
         val asked = mutableListOf<String>()
+        val replies = mutableListOf<Boolean>()
         override fun status(text: String) = Unit
         override fun confirm(action: String): Boolean { asked += action; return allow }
-        override fun ask(question: String): String? { asked += question; return answer }
+        override fun ask(question: String, canReply: Boolean): String? { asked += question; replies += canReply; return answer }
     }
 
     /** Replays scripted replies and records what it was sent. */
     private class Script(vararg val replies: Reply) : Llm(Http()) {
         val sent = mutableListOf<List<ToolResult>>()
+        var first: String? = null
         override fun send(results: List<ToolResult>, text: String?, jpeg: ByteArray?): Reply {
             sent += results
+            if (first == null) first = text
             return replies[sent.size - 1]
         }
     }
@@ -114,6 +117,12 @@ class AgentTest {
         assertTrue(llm.sent.drop(1).all { it.single().isError })
     }
 
+    @Test fun `submitting into something that is not a field fails without asking`() {
+        val phone = FakePhone(); val user = FakeUser()
+        run(phone, user, Script(reply(call("type_text", "element" to 2, "text" to "x", "submit" to true)), finish))
+        assertTrue(user.asked.isEmpty() && phone.log.isEmpty())
+    }
+
     @Test fun `calls from a cut off reply are not run`() {
         val phone = FakePhone()
         val llm = Script(Reply("", listOf(call("tap", "element" to 2, "purpose" to "x")), complete = false), finish)
@@ -141,20 +150,62 @@ class AgentTest {
         val user = object : User {
             override fun status(text: String) = Unit
             override fun confirm(action: String): Boolean { agent.stop(); return false }
-            override fun ask(question: String): String? = null
+            override fun ask(question: String, canReply: Boolean): String? = null
         }
         agent = Agent(phone, user, Script(reply(call("tap", "element" to 3, "purpose" to "x")), finish), false, "today")
         assertThrows(Stopped::class.java) { agent.run("goal") }
         assertTrue(phone.log.isEmpty())
     }
 
+    @Test fun `search boxes are recognised in Indian languages`() {
+        listOf("Search products", "सामान खोजें", "தேடுக", "ಹುಡುಕಿ").forEach { assertFalse(it, RiskGate.isRiskySubmit(el(1, it, role = "field"))) }
+        listOf("Message", "संदेश लिखें").forEach { assertTrue(it, RiskGate.isRiskySubmit(el(1, it, role = "field"))) }
+    }
+
     @Test fun `risk rules`() {
         fun risky(label: String, purpose: String = "") = RiskGate.isRisky(el(1, label), purpose)
-        listOf("Place order", "Pay ₹499", "Buy now", "Proceed to Pay", "Send", "Delete chat", "Allow", "Subscribe", "Log out", "CHECKOUT")
+        listOf("Place order", "Pay ₹499", "Buy now", "Proceed to Pay", "Send", "Delete chat", "Allow", "Subscribe", "Log out", "CHECKOUT", "मोबाइल रिचार्ज करें")
             .forEach { assertTrue(it, risky(it)) }
         listOf("Add to cart", "Search", "Next", "Payments history settings", "Mom · please send me the photos from the trip when you get home tonight ok")
             .forEach { assertFalse(it, risky(it)) }
         assertTrue(risky("", "Send the message"))
         assertFalse(risky("Next", "Go on to pay"))
+    }
+
+    @Test fun `takes no reply while a password field is showing`() {
+        val user = FakeUser(); val open = FakeUser()
+        run(FakePhone(), user, Script(reply(call("ask_user", "question" to "Tell me your PIN")), finish))
+        val phone = object : Phone by FakePhone() { override fun observe(withImage: Boolean) = Screen("Shop", 540, 1170, listOf(el(1, "Next"))) }
+        Agent(phone, open, Script(reply(call("ask_user", "question" to "Which size?")), finish), false, "today").run("goal")
+        assertEquals(listOf(false), user.replies)
+        assertEquals(listOf(true), open.replies)
+    }
+
+    @Test fun `tells the model which language was spoken`() {
+        val spoken = Script(finish); val typed = Script(finish)
+        Agent(FakePhone(), FakeUser(), spoken, false, "today", language = "hi-IN").run("goal")
+        Agent(FakePhone(), FakeUser(), typed, false, "today").run("goal")
+        assertTrue(spoken.first!!.contains("The user speaks Hindi."))
+        assertFalse(typed.first!!.contains("speaks"))
+    }
+
+    @Test fun `labels in other scripts are judged, and an unavailable judge means asking`() {
+        fun tapsOn(label: String, judge: Judge?): Pair<List<String>, List<String>> {
+            val phone = object : Phone by FakePhone() {
+                val log = mutableListOf<String>()
+                override fun observe(withImage: Boolean) = Screen("Shop", 540, 1170, listOf(el(1, label)))
+                override fun tap(e: Element) { log += e.label }
+            }
+            val user = FakeUser(allow = false)
+            Agent(phone, user, Script(reply(call("tap", "element" to 1, "purpose" to "Next")), finish), false, "today", judge = judge).run("goal")
+            return user.asked to phone.log
+        }
+        val judged = mutableListOf<String>()
+        val judge = Judge { judged += it; it == "भुगतान करें" }
+        assertTrue(tapsOn("भुगतान करें", judge).let { (asked, log) -> asked.size == 1 && log.isEmpty() })
+        assertTrue(tapsOn("खोजें", judge).let { (asked, log) -> asked.isEmpty() && log.size == 1 })
+        assertTrue(tapsOn("Next", judge).first.isEmpty())
+        assertEquals(listOf("भुगतान करें", "खोजें"), judged)
+        assertTrue(tapsOn("खोजें") { throw LlmError("offline") }.let { (asked, log) -> asked.size == 1 && log.isEmpty() })
     }
 }
